@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cantinho</title>
+<meta name="description" content="Desempacote caixas e decore seu quarto, no seu ritmo.">
+<meta name="theme-color" content="#ecd5bb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cantinho">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#4a3428; --paper:#f7ecdb; --edge:#d9c2a3; --accent:#c8674a;
+    --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); }
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;}
+  body{
+    background: radial-gradient(ellipse at 50% 40%, #f6e8d4 0%, #ecd5bb 55%, #d9b996 100%);
+    font-family:'Patrick Hand','Comic Sans MS',cursive; color:var(--ink); user-select:none; -webkit-user-select:none;
+    touch-action:none; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none;
+  }
+  canvas{display:block;outline:none;touch-action:none;}
+  .card{
+    position:fixed; background:var(--paper); border:2px solid var(--edge);
+    border-radius:14px 18px 12px 16px; box-shadow:0 3px 0 #c9ab86, 0 8px 22px rgba(90,60,40,.18); padding:10px 16px;
+  }
+  #title{top:calc(16px + var(--st));left:calc(18px + var(--sl));transform:rotate(-1.2deg);}
+  #title h1{margin:0;font-size:30px;font-weight:normal;letter-spacing:.5px;}
+  #title p{margin:0;font-size:17px;opacity:.8}
+  #title small{font-size:12px;opacity:.5}
+  #help{bottom:calc(16px + var(--sb));left:calc(18px + var(--sl));font-size:15px;line-height:1.35;max-width:460px;transform:rotate(.5deg);}
+  #help b{color:var(--accent);font-weight:normal}
+  #helpX{position:absolute;top:2px;right:8px;cursor:pointer;opacity:.6;padding:4px}
+  #helpMin{display:none;cursor:pointer}
+  #help.min #helpBody,#help.min #helpX{display:none}
+  #help.min #helpMin{display:block}
+  .tHelp{display:none}
+  body.touch .tHelp{display:block} body.touch .mHelp{display:none}
+  #tools{top:calc(16px + var(--st));right:calc(18px + var(--sr));display:flex;gap:8px;padding:8px;}
+  button{
+    font-family:inherit;font-size:18px;color:var(--ink);background:#fff7ea;border:2px solid var(--edge);
+    border-radius:10px 12px 9px 11px;padding:4px 12px;cursor:pointer;box-shadow:0 2px 0 #c9ab86;touch-action:manipulation;
+  }
+  button:hover{background:#fdeed6;transform:translateY(-1px)}
+  button:active{transform:translateY(1px);box-shadow:0 1px 0 #c9ab86}
+  #tip{position:fixed;pointer-events:none;font-size:16px;background:var(--paper);border:2px solid var(--edge);
+    border-radius:9px;padding:2px 9px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:5}
+  /* barra de item na mão */
+  #holdbar{bottom:calc(18px + var(--sb));left:50%;transform:translate(-50%,140%);display:flex;align-items:center;gap:8px;padding:8px;
+    transition:transform .25s cubic-bezier(.3,1.4,.5,1);z-index:4}
+  #holdbar.show{transform:translate(-50%,0)}
+  #holdbar button{font-size:24px;min-width:52px;min-height:48px;padding:2px 10px}
+  #holdbar.wall .rot{display:none}
+  #holdName{font-size:18px;padding:0 6px;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+  body.holding #help{opacity:0;pointer-events:none}
+  body.photo .card, body.photo #tip{display:none}
+  #photobar{display:none;bottom:calc(18px + var(--sb));left:50%;transform:translateX(-50%);gap:8px;padding:8px}
+  body.photo #photobar{display:flex}
+  #vignette{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(70,40,25,.35) 100%);}
+  body.photo #vignette{opacity:1}
+  #flash{position:fixed;inset:0;background:#fff8ec;opacity:0;pointer-events:none}
+  #err{position:fixed;inset:auto 0 0 0;color:#900;font-family:monospace;white-space:pre-wrap;font-size:12px}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;transition:opacity .4s;pointer-events:none}
+  /* telas pequenas */
+  @media (max-width: 700px) {
+    #title{padding:6px 12px} #title h1{font-size:24px} #title p{font-size:15px}
+    #tools{padding:6px;gap:6px} #tools .lbl{display:none} #tools button{font-size:20px;padding:4px 10px;min-height:42px}
+    #help{left:calc(10px + var(--sl));right:calc(10px + var(--sr));max-width:none;font-size:14px;transform:none}
+    #help.min{right:auto}
+  }
+  /* celular deitado */
+  @media (max-height: 520px) {
+    #title{padding:4px 12px;top:calc(8px + var(--st))} #title h1{font-size:22px} #title p{font-size:14px}
+    #tools{padding:5px;gap:5px;top:calc(8px + var(--st))} #tools .lbl{display:none} #tools button{font-size:19px;padding:2px 10px}
+    #help{bottom:calc(8px + var(--sb));font-size:13px;max-width:330px;padding:6px 12px;right:auto}
+    #holdbar{bottom:calc(8px + var(--sb))} #holdbar button{min-height:42px}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="loading">desembrulhando o quarto…</div>
+<div id="vignette"></div>
+<div id="flash"></div>
+<div id="title" class="card"><h1>Cantinho</h1><p><span id="count">0 / 45 itens</span> <small id="ver"></small></p></div>
+<div id="tools" class="card">
+  <button id="btnCenter" title="Recentrar câmera">⌖<span class="lbl"> Centro</span></button>
+  <button id="btnPhoto" title="Modo foto">📷<span class="lbl"> Modo foto</span></button>
+  <button id="btnReset" title="Recomeçar">↺<span class="lbl"> Recomeçar</span></button>
+</div>
+<div id="help" class="card"><span id="helpX" title="esconder">✕</span><div id="helpBody">
+  <div class="mHelp">
+  <b>clique</b> numa caixa para abrir e tirar um item · <b>clique</b> num lugar para pousar ·
+  <b>clique</b> ou <b>arraste</b> um item para mudar de lugar · <b>clique</b> nas gavetas para abrir<br>
+  itens com luz, som ou tela: <b>clique</b> usa, <b>arraste</b> move · pôsteres e quadros vão na parede<br>
+  <b>scroll</b> gira o item · <b>ctrl + scroll</b> zoom · <b>botão direito</b> gira a câmera ·
+  <b>F</b> recentra · <b>esc</b> devolve o item
+  </div>
+  <div class="tHelp">
+  <b>toque</b> numa caixa para abrir e tirar um item · <b>arraste</b> até o lugar e <b>solte</b> para pousar<br>
+  <b>arraste</b> qualquer item para mudar de lugar · <b>toque</b> em gavetas, luzes e telas para usar<br>
+  <b>pinça</b> com dois dedos: zoom · <b>torcer</b> dois dedos: gira a câmera · botões ⟲ ⟳ giram o item
+  </div>
+</div><div id="helpMin">? dicas</div></div>
+<div id="holdbar" class="card">
+  <button id="btnRotL" class="rot" title="Girar">⟲</button>
+  <span id="holdName"></span>
+  <button id="btnRotR" class="rot" title="Girar">⟳</button>
+  <button id="btnBack" title="Devolver">↩</button>
+</div>
+<div id="photobar" class="card">
+  <button id="btnShot">💾 Salvar imagem</button>
+  <button id="btnExit">✕ Sair</button>
+</div>
+<div id="tip"></div>
+<div id="err"></div>
+<script>
+  window.CANTINHO_VERSION = '1.1.0';
+  document.getElementById('ver').textContent = 'v' + window.CANTINHO_VERSION;
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+  window.addEventListener('error', e => { document.getElementById('err').textContent = e.message + ' @ ' + (e.filename || '') + ':' + (e.lineno || ''); });
+  window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent = String(e.reason && (e.reason.stack || e.reason)); });
+  const help = document.getElementById('help');
+  if (localStorage.getItem('cantinho-help-min')) help.classList.add('min');
+  document.getElementById('helpX').onclick = () => { help.classList.add('min'); localStorage.setItem('cantinho-help-min', 1); };
+  document.getElementById('helpMin').onclick = () => { help.classList.remove('min'); localStorage.removeItem('cantinho-help-min'); };
+  // app instalável / offline (busca sempre a versão nova quando há internet)
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+<script type="module">
+  await document.fonts.load('46px "Patrick Hand"').catch(() => {});
+  await import('./js/game.js');
+  const l = document.getElementById('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 500);
+</script>
+</body>
+</html>
